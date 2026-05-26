@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Energia Humana</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+  <style>
+    /* ─────────── RESET & BASE ─────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cyan:    #00f5ff;
+      --blue:    #0066ff;
+      --purple:  #7b2fff;
+      --green:   #00ff88;
+      --yellow:  #ffe600;
+      --red:     #ff2d55;
+      --bg:      #020818;
+      --bg2:     #050d20;
+      --glass:   rgba(0, 245, 255, 0.04);
+      --glass2:  rgba(255,255,255,0.03);
+      --border:  rgba(0, 245, 255, 0.15);
+      --font-mono: 'Share Tech Mono', monospace;
+      --font-head: 'Orbitron', sans-serif;
+      --font-body: 'Rajdhani', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: #c0e8ff;
+      font-family: var(--font-body);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ─────────── PARTICLE CANVAS ─────────── */
+    #particle-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.55;
+    }
+
+    /* ─────────── SCAN LINE ─────────── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,245,255,0.012) 2px,
+        rgba(0,245,255,0.012) 4px
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* ─────────── LAYOUT WRAPPER ─────────── */
+    .wrapper {
+      position: relative;
+      z-index: 2;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 24px 60px;
+    }
+
+    /* ─────────── HEADER ─────────── */
+    .header {
+      text-align: center;
+      padding: 48px 0 36px;
+      position: relative;
+    }
+
+    .header-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 4px;
+      color: var(--cyan);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 5px 20px;
+      margin-bottom: 18px;
+      animation: pulse-border 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-border {
+      0%,100% { border-color: rgba(0,245,255,.15); box-shadow: 0 0 0 rgba(0,245,255,0); }
+      50%      { border-color: rgba(0,245,255,.55); box-shadow: 0 0 18px rgba(0,245,255,.2); }
+    }
+
+    .header h1 {
+      font-family: var(--font-head);
+      font-size: clamp(26px, 5vw, 58px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, var(--cyan), var(--blue), var(--purple), var(--cyan));
+      background-size: 300%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 6s linear infinite;
+      line-height: 1.1;
+      text-shadow: none;
+      filter: drop-shadow(0 0 30px rgba(0,245,255,.45));
+    }
+
+    @keyframes shimmer {
+      0%   { background-position: 0% }
+      100% { background-position: 300% }
+    }
+
+    .header-sub {
+      font-family: var(--font-body);
+      font-size: clamp(13px, 2vw, 17px);
+      color: rgba(0,245,255,.6);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      margin-top: 10px;
+    }
+
+    .header-line {
+      margin: 28px auto 0;
+      width: 300px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    }
+
+    /* ─────────── SYSTEM STATUS BAR ─────────── */
+    .sysbar {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      flex-wrap: wrap;
+      margin: 20px 0 36px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: rgba(0,245,255,.5);
+      letter-spacing: 2px;
+    }
+
+    .sysbar span { display: flex; align-items: center; gap: 7px; }
+    .sysbar .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: blink 1.4s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ─────────── MAIN GRID ─────────── */
+    .grid-main {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 1100px) { .grid-main { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px)  { .grid-main { grid-template-columns: 1fr; } }
+
+    /* ─────────── CARD BASE ─────────── */
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 22px;
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(14px);
+      transition: transform .3s, box-shadow .3s;
+      cursor: default;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(0,245,255,.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 0 40px rgba(0,245,255,.18), 0 0 80px rgba(0,102,255,.08);
+    }
+
+    .card-corner {
+      position: absolute;
+      width: 14px; height: 14px;
+      border-color: var(--cyan);
+      border-style: solid;
+      opacity: .6;
+    }
+    .card-corner.tl { top:10px; left:10px; border-width: 2px 0 0 2px; }
+    .card-corner.tr { top:10px; right:10px; border-width: 2px 2px 0 0; }
+    .card-corner.bl { bottom:10px; left:10px; border-width: 0 0 2px 2px; }
+    .card-corner.br { bottom:10px; right:10px; border-width: 0 2px 2px 0; }
+
+    .card-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: rgba(0,245,255,.55);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-label i { font-size: 13px; }
+
+    .card-value {
+      font-family: var(--font-head);
+      font-size: clamp(34px, 4vw, 52px);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+
+    .card-unit {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: rgba(0,245,255,.4);
+      margin-top: 6px;
+      letter-spacing: 2px;
+    }
+
+    .card-glow-line {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      border-radius: 0 0 20px 20px;
+    }
+
+    /* card accent colors */
+    .card-tensao  .card-value { color: var(--cyan);   text-shadow: 0 0 30px rgba(0,245,255,.6); }
+    .card-tensao  .card-glow-line { background: linear-gradient(90deg, transparent, var(--cyan), transparent); }
+    .card-rpm     .card-value { color: var(--blue);   text-shadow: 0 0 30px rgba(0,102,255,.7); }
+    .card-rpm     .card-glow-line { background: linear-gradient(90deg, transparent, var(--blue), transparent); }
+    .card-potencia .card-value { color: var(--purple); text-shadow: 0 0 30px rgba(123,47,255,.7); }
+    .card-potencia .card-glow-line { background: linear-gradient(90deg, transparent, var(--purple), transparent); }
+    .card-energia  .card-value { color: var(--green);  text-shadow: 0 0 30px rgba(0,255,136,.6); }
+    .card-energia  .card-glow-line { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+
+    /* ─────────── MIDDLE ROW ─────────── */
+    .grid-mid {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr 1fr;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 1100px) { .grid-mid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 700px)  { .grid-mid { grid-template-columns: 1fr; } }
+
+    /* ─────────── GAUGE ─────────── */
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    #gauge-canvas { max-width: 240px; width: 100%; }
+
+    .gauge-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: rgba(0,245,255,.5);
+      text-align: center;
+    }
+
+    /* ─────────── ENERGY BAR ─────────── */
+    .energy-bar-section {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 22px;
+      padding: 16px 0;
+    }
+
+    .ebar-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: rgba(0,245,255,.5);
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .ebar-track {
+      width: 100%;
+      height: 18px;
+      background: rgba(0,245,255,.06);
+      border: 1px solid rgba(0,245,255,.15);
+      border-radius: 100px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .ebar-fill {
+      height: 100%;
+      border-radius: 100px;
+      transition: width 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ebar-fill::after {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.35) 50%, transparent 100%);
+      animation: sweep 1.8s linear infinite;
+    }
+    @keyframes sweep { to { left: 100%; } }
+
+    .ebar-rpm   .ebar-fill { background: linear-gradient(90deg, var(--blue), var(--cyan)); box-shadow: 0 0 14px rgba(0,245,255,.5); }
+    .ebar-power .ebar-fill { background: linear-gradient(90deg, var(--purple), #ff6bff);   box-shadow: 0 0 14px rgba(123,47,255,.5); }
+    .ebar-volt  .ebar-fill { background: linear-gradient(90deg, var(--green), var(--cyan)); box-shadow: 0 0 14px rgba(0,255,136,.5); }
+
+    /* ─────────── STATUS BADGE ─────────── */
+    .status-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      text-align: center;
+    }
+
+    .status-ring {
+      width: 130px; height: 130px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all .5s ease;
+    }
+
+    .status-ring::before, .status-ring::after {
+      content: '';
+      position: absolute;
+      border-radius: 50%;
+      border: 2px solid;
+      animation: spin-ring 4s linear infinite;
+    }
+    .status-ring::before {
+      inset: -6px;
+      border-color: transparent var(--cyan) transparent transparent;
+    }
+    .status-ring::after {
+      inset: -14px;
+      border-color: transparent transparent var(--purple) transparent;
+      animation-direction: reverse;
+      animation-duration: 7s;
+    }
+
+    @keyframes spin-ring { to { transform: rotate(360deg); } }
+
+    #status {
+      font-family: var(--font-head);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .status-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: rgba(255,255,255,.35);
+      text-transform: uppercase;
+    }
+
+    .status-active #status { color: var(--green); text-shadow: 0 0 20px rgba(0,255,136,.7); }
+    .status-idle   #status { color: var(--red);   text-shadow: 0 0 20px rgba(255,45,85,.5); }
+
+    .status-pulse {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+      animation: pulse-dot 1.2s ease-in-out infinite;
+    }
+    .status-idle .status-pulse { background: var(--red); box-shadow: 0 0 12px var(--red); animation-duration: 2.5s; }
+
+    @keyframes pulse-dot {
+      0%,100% { transform: scale(1); opacity:1; }
+      50%      { transform: scale(1.6); opacity:.5; }
+    }
+
+    /* ─────────── CHART SECTION ─────────── */
+    .chart-section {
+      margin-bottom: 24px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .section-header h2 {
+      font-family: var(--font-head);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .section-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(0,245,255,.3), transparent);
+    }
+
+    .chart-box {
+      position: relative;
+      height: 180px;
+    }
+
+    /* ─────────── FOOTER ─────────── */
+    .footer {
+      text-align: center;
+      padding: 32px 0 0;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: rgba(0,245,255,.2);
+    }
+
+    /* ─────────── REFRESH FLASH ─────────── */
+    .flash { animation: flash-once .25s ease-out; }
+    @keyframes flash-once {
+      0%   { opacity: .4; }
+      100% { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="particle-canvas"></canvas>
+
+<div class="wrapper">
+
+  <!-- ── HEADER ── -->
+  <header class="header">
+    <div class="header-badge"><span class="dot"></span> SISTEMA ONLINE · v2.4.1</div>
+    <h1>GERADOR DE ENERGIA HUMANA</h1>
+    <p class="header-sub">Tecnologia limpa a partir do movimento humano</p>
+    <div class="header-line"></div>
+  </header>
+
+  <!-- ── SYSBAR ── -->
+  <div class="sysbar">
+    <span><span class="dot"></span> ARDUINO CONECTADO</span>
+    <span>// ATUALIZAÇÃO 200ms</span>
+    <span>// PROJETO DE ENGENHARIA</span>
+    <span>// ENERGIA RENOVÁVEL</span>
+  </div>
+
+  <!-- ── TOP CARDS ── -->
+  <div class="grid-main">
+
+    <div class="card card-tensao">
+      <div class="card-corner tl"></div><div class="card-corner tr"></div>
+      <div class="card-corner bl"></div><div class="card-corner br"></div>
+      <div class="card-label"><i class="fa-solid fa-bolt"></i> TENSÃO</div>
+      <div class="card-value" id="tensao">0</div>
+      <div class="card-unit">VOLTS</div>
+      <div class="card-glow-line"></div>
+    </div>
+
+    <div class="card card-rpm">
+      <div class="card-corner tl"></div><div class="card-corner tr"></div>
+      <div class="card-corner bl"></div><div class="card-corner br"></div>
+      <div class="card-label"><i class="fa-solid fa-rotate"></i> VELOCIDADE</div>
+      <div class="card-value" id="rpm">0</div>
+      <div class="card-unit">RPM</div>
+      <div class="card-glow-line"></div>
+    </div>
+
+    <div class="card card-potencia">
+      <div class="card-corner tl"></div><div class="card-corner tr"></div>
+      <div class="card-corner bl"></div><div class="card-corner br"></div>
+      <div class="card-label"><i class="fa-solid fa-gauge-high"></i> POTÊNCIA</div>
+      <div class="card-value" id="potencia">0</div>
+      <div class="card-unit">WATTS</div>
+      <div class="card-glow-line"></div>
+    </div>
+
+    <div class="card card-energia">
+      <div class="card-corner tl"></div><div class="card-corner tr"></div>
+      <div class="card-corner bl"></div><div class="card-corner br"></div>
+      <div class="card-label"><i class="fa-solid fa-battery-three-quarters"></i> ENERGIA</div>
+      <div class="card-value" id="energia">0</div>
+      <div class="card-unit">WATT-HORA</div>
+      <div class="card-glow-line"></div>
+    </div>
+
+  </div>
+
+  <!-- ── MIDDLE ROW ── -->
+  <div class="grid-mid">
+
+    <!-- GAUGE -->
+    <div class="card">
+      <div class="card-corner tl"></div><div class="card-corner tr"></div>
+      <div class="card-corner bl"></div><div class="card-corner br"></div>
+      <div class="card-label" style="justify-content:center;margin-bottom:18px;"><i class="fa-solid fa-circle-notch"></i> VELOCÍMETRO RPM</div>
+      <div class="gauge-wrap">
+        <canvas id="gauge-canvas" width="240" height="140"></canvas>
+        <div class="gauge-label">0 — 200 RPM</div>
+      </div>
+    </div>
+
+    <!-- ENERGY BARS + CHART -->
+    <div class="card">
+      <div class="card-corner tl"></div><div class="card-corner tr"></div>
+      <div class="card-corner bl"></div><div class="card-corner br"></div>
+      <div class="card-label"><i class="fa-solid fa-chart-line"></i> HISTÓRICO · POTÊNCIA (W)</div>
+      <div class="chart-box">
+        <canvas id="powerChart"></canvas>
+      </div>
+      <div style="margin-top:20px;" class="energy-bar-section">
+        <div class="ebar-rpm">
+          <div class="ebar-label"><span>RPM RELATIVO</span><span id="rpm-pct">0%</span></div>
+          <div class="ebar-track"><div class="ebar-fill" id="bar-rpm" style="width:0%"></div></div>
+        </div>
+        <div class="ebar-power">
+          <div class="ebar-label"><span>POTÊNCIA</span><span id="pot-pct">0%</span></div>
+          <div class="ebar-track"><div class="ebar-fill" id="bar-pot" style="width:0%"></div></div>
+        </div>
+        <div class="ebar-volt">
+          <div class="ebar-label"><span>TENSÃO</span><span id="volt-pct">0%</span></div>
+          <div class="ebar-track"><div class="ebar-fill" id="bar-volt" style="width:0%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATUS -->
+    <div class="card status-panel status-idle" id="status-panel">
+      <div class="card-corner tl"></div><div class="card-corner tr"></div>
+      <div class="card-corner bl"></div><div class="card-corner br"></div>
+      <div class="status-ring">
+        <span class="status-pulse"></span>
+      </div>
+      <div id="status" style="color:var(--red)">PARADO</div>
+      <div class="status-sub">ESTADO DO SISTEMA</div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    GERADOR DE ENERGIA HUMANA · PROJETO DE ENGENHARIA · SISTEMA ATIVO · ©2025
+  </div>
+
+</div><!-- /wrapper -->
+
+
+<script>
+/* ════════════════════════════════════════════
+   PARTICLE BACKGROUND
+════════════════════════════════════════════ */
+(function(){
+  const cv = document.getElementById('particle-canvas');
+  const ctx = cv.getContext('2d');
+  let W, H, particles=[], lines=[];
+
+  function resize(){
+    W=cv.width=window.innerWidth;
+    H=cv.height=window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // create particles
+  for(let i=0;i<80;i++){
+    particles.push({
+      x: Math.random()*2000, y: Math.random()*1200,
+      vx:(Math.random()-.5)*.4, vy:(Math.random()-.5)*.4,
+      r: Math.random()*1.5+.5, alpha: Math.random()*.6+.2
+    });
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    particles.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+      if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(0,245,255,${p.alpha})`;
+      ctx.fill();
+    });
+    // draw connecting lines
+    for(let i=0;i<particles.length;i++){
+      for(let j=i+1;j<particles.length;j++){
+        const dx=particles[i].x-particles[j].x;
+        const dy=particles[i].y-particles[j].y;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<120){
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x,particles[i].y);
+          ctx.lineTo(particles[j].x,particles[j].y);
+          ctx.strokeStyle=`rgba(0,102,255,${(1-dist/120)*.18})`;
+          ctx.lineWidth=.6;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+
+/* ════════════════════════════════════════════
+   GAUGE (Canvas)
+════════════════════════════════════════════ */
+const gaugeCV = document.getElementById('gauge-canvas');
+const gCtx    = gaugeCV.getContext('2d');
+let currentRPMDisplay = 0;
+
+function drawGauge(rpm, max=200){
+  const W=gaugeCV.width, H=gaugeCV.height;
+  const cx=W/2, cy=H-10;
+  const R=Math.min(W,H*2)*0.46;
+  const startA=Math.PI, endA=2*Math.PI;
+  const pct=Math.min(rpm/max,1);
+  const angle=startA + pct*(endA-startA);
+
+  gCtx.clearRect(0,0,W,H);
+
+  // track
+  gCtx.beginPath();
+  gCtx.arc(cx,cy,R,startA,endA);
+  gCtx.strokeStyle='rgba(0,245,255,.1)';
+  gCtx.lineWidth=14;
+  gCtx.lineCap='round';
+  gCtx.stroke();
+
+  // colored fill
+  const r = pct<.33 ? 0 : pct<.66 ? Math.round((pct-.33)/.33*255) : 255;
+  const g = pct<.33 ? Math.round(pct/.33*255) : pct<.66 ? 255 : Math.round((1-pct)/.34*255);
+  const b = pct<.33 ? 255 : Math.round((1-pct)*255);
+  const grad=gCtx.createLinearGradient(cx-R,cy,cx+R,cy);
+  grad.addColorStop(0,'#0066ff');
+  grad.addColorStop(0.5,'#00f5ff');
+  grad.addColorStop(1,`rgb(${r},${g},0)`);
+
+  gCtx.beginPath();
+  gCtx.arc(cx,cy,R,startA,angle);
+  gCtx.strokeStyle=grad;
+  gCtx.lineWidth=14;
+  gCtx.lineCap='round';
+  gCtx.stroke();
+
+  // glow
+  gCtx.beginPath();
+  gCtx.arc(cx,cy,R,startA,angle);
+  gCtx.strokeStyle=`rgba(0,245,255,.25)`;
+  gCtx.lineWidth=28;
+  gCtx.lineCap='round';
+  gCtx.stroke();
+
+  // needle
+  const needleA=startA+pct*(endA-startA);
+  const nx=cx+Math.cos(needleA)*(R-8);
+  const ny=cy+Math.sin(needleA)*(R-8);
+  gCtx.beginPath();
+  gCtx.moveTo(cx,cy);
+  gCtx.lineTo(nx,ny);
+  gCtx.strokeStyle='white';
+  gCtx.lineWidth=2;
+  gCtx.shadowColor='white';
+  gCtx.shadowBlur=8;
+  gCtx.stroke();
+  gCtx.shadowBlur=0;
+
+  // center dot
+  gCtx.beginPath();
+  gCtx.arc(cx,cy,6,0,Math.PI*2);
+  gCtx.fillStyle='white';
+  gCtx.fill();
+
+  // value text
+  gCtx.font=`bold 28px 'Orbitron', sans-serif`;
+  gCtx.fillStyle='white';
+  gCtx.textAlign='center';
+  gCtx.shadowColor='rgba(0,245,255,.8)';
+  gCtx.shadowBlur=16;
+  gCtx.fillText(Math.round(rpm), cx, cy-24);
+  gCtx.shadowBlur=0;
+  gCtx.font=`11px 'Share Tech Mono', monospace`;
+  gCtx.fillStyle='rgba(0,245,255,.55)';
+  gCtx.fillText('RPM', cx, cy-8);
+
+  // tick marks
+  for(let i=0;i<=10;i++){
+    const ta=startA+i/10*(endA-startA);
+    const ix1=cx+Math.cos(ta)*(R+10);
+    const iy1=cy+Math.sin(ta)*(R+10);
+    const ix2=cx+Math.cos(ta)*(R+18);
+    const iy2=cy+Math.sin(ta)*(R+18);
+    gCtx.beginPath();
+    gCtx.moveTo(ix1,iy1);
+    gCtx.lineTo(ix2,iy2);
+    gCtx.strokeStyle=`rgba(0,245,255,${i%5===0?.5:.2})`;
+    gCtx.lineWidth=i%5===0?2:1;
+    gCtx.stroke();
+  }
+}
+drawGauge(0);
+
+
+/* ════════════════════════════════════════════
+   CHART.JS POWER HISTORY
+════════════════════════════════════════════ */
+const chartCtx = document.getElementById('powerChart').getContext('2d');
+const historyLen = 40;
+const chartData = { labels: Array(historyLen).fill(''), datasets:[{
+  data: Array(historyLen).fill(0),
+  borderColor: '#7b2fff',
+  backgroundColor: (ctx)=>{
+    const g=ctx.chart.ctx.createLinearGradient(0,0,0,180);
+    g.addColorStop(0,'rgba(123,47,255,.35)');
+    g.addColorStop(1,'rgba(123,47,255,0)');
+    return g;
+  },
+  borderWidth:2, fill:true, tension:.4,
+  pointRadius:0, pointHoverRadius:4,
+  pointHoverBackgroundColor:'#7b2fff'
+}]};
+
+const powerChart = new Chart(chartCtx, {
+  type:'line',
+  data: chartData,
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{ duration:180 },
+    plugins:{ legend:{display:false}, tooltip:{
+      backgroundColor:'rgba(5,13,32,.9)',
+      borderColor:'rgba(123,47,255,.4)', borderWidth:1,
+      titleColor:'#7b2fff', bodyColor:'#c0e8ff',
+      callbacks:{ label: c=>`${c.raw} W` }
+    }},
+    scales:{
+      x:{ display:false },
+      y:{
+        beginAtZero:true, min:0,
+        grid:{ color:'rgba(0,245,255,.06)', lineWidth:1 },
+        ticks:{ color:'rgba(0,245,255,.4)', font:{family:'Share Tech Mono',size:10}, maxTicksLimit:5 },
+        border:{ display:false }
+      }
+    }
+  }
+});
+
+
+/* ════════════════════════════════════════════
+   MAIN UPDATE FUNCTION (unchanged fetch logic)
+════════════════════════════════════════════ */
+async function atualizar() {
+  try {
+    const resposta = await fetch('/dados/');
+    const dados    = await resposta.json();
+
+    const rpm      = parseFloat(dados.rpm)     || 0;
+    const tensao   = parseFloat(dados.tensao)  || 0;
+    const potencia = parseFloat(dados.potencia)|| 0;
+    const energia  = parseFloat(dados.energia) || 0;
+
+    // ── cards ──
+    const tensaoEl   = document.getElementById('tensao');
+    const rpmEl      = document.getElementById('rpm');
+    const potenciaEl = document.getElementById('potencia');
+    const energiaEl  = document.getElementById('energia');
+
+    function animVal(el, val, decimals=1){
+      const cur = parseFloat(el.textContent)||0;
+      if(Math.abs(cur-val)>0.05){
+        gsap.to({v:cur},{v:val,duration:.18,ease:'none',onUpdate:function(){
+          el.textContent=this.targets()[0].v.toFixed(decimals);
+        }});
+      }
+    }
+
+    animVal(tensaoEl,   tensao,   2);
+    animVal(rpmEl,      rpm,      0);
+    animVal(potenciaEl, potencia, 2);
+    animVal(energiaEl,  energia,  4);
+
+    // ── gauge ──
+    currentRPMDisplay += (rpm - currentRPMDisplay) * .25;
+    drawGauge(currentRPMDisplay);
+
+    // ── bars ──
+    const rpmPct  = Math.min(rpm/200*100,100).toFixed(0);
+    const potPct  = Math.min(potencia/50*100,100).toFixed(0);
+    const voltPct = Math.min(tensao/12*100,100).toFixed(0);
+    document.getElementById('bar-rpm').style.width  = rpmPct+'%';
+    document.getElementById('bar-pot').style.width  = potPct+'%';
+    document.getElementById('bar-volt').style.width = voltPct+'%';
+    document.getElementById('rpm-pct').textContent  = rpmPct+'%';
+    document.getElementById('pot-pct').textContent  = potPct+'%';
+    document.getElementById('volt-pct').textContent = voltPct+'%';
+
+    // ── chart ──
+    chartData.datasets[0].data.shift();
+    chartData.datasets[0].data.push(potencia);
+    powerChart.update('none');
+
+    // ── status (IDs preserved) ──
+    const panel = document.getElementById('status-panel');
+    const statusEl = document.getElementById('status');
+
+    if (dados.rpm > 20) {
+      statusEl.innerHTML = 'GERANDO ENERGIA';
+      statusEl.style.color = 'var(--green)';
+      statusEl.style.textShadow = '0 0 20px rgba(0,255,136,.7)';
+      panel.classList.remove('status-idle');
+      panel.classList.add('status-active');
+    } else {
+      statusEl.innerHTML = 'PARADO';
+      statusEl.style.color = 'var(--red)';
+      statusEl.style.textShadow = '0 0 20px rgba(255,45,85,.5)';
+      panel.classList.remove('status-active');
+      panel.classList.add('status-idle');
+    }
+
+  } catch (erro) {
+    console.log('ERRO:', erro);
+  }
+}
+
+setInterval(atualizar, 200);
+
+// initial draw
+drawGauge(0);
+</script>
+</body>
+</html>
